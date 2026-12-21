@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+// Which copy of the app is this? The TEST site lives at an address containing "test"
+// (for example /ice-time-tracker-test/); a computer running it locally also counts as test.
+// Everything else is the real (production) app. The same files work in both places.
+function stEnv(path, host) {
+  return /test/i.test(path) || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host) ? 'test' : 'prod';
+}
+window.ST_ENV = stEnv(location.pathname, location.hostname);
+(function () {
+  var test = window.ST_ENV === 'test', h = document.head;
+  function add(tag, attrs) { var el = document.createElement(tag); for (var k in attrs) el.setAttribute(k, attrs[k]); h.appendChild(el); }
+  add('meta', { name: 'theme-color', content: test ? '#c2410c' : '#14171c' });
+  add('link', { rel: 'manifest', href: test ? 'manifest-test.webmanifest' : 'manifest.webmanifest' });
+  add('link', { rel: 'icon', href: test ? 'icons/test-192.png' : 'icons/icon-192.png' });
+  document.title = test ? 'Ice Time TEST' : 'Ice Time Tracker';
+})();
+</script>
+<title>Ice Time Tracker</title>
+<style>
+:root{--bg:#14171c;--card:#1e232b;--card2:#262c36;--line:#2f3743;--text:#eef1f5;--mute:#98a2b0;--ice:#38bdf8;--on:#16a34a;--onhi:#22c55e;--bad:#ef5b5b}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--text)}
+body{margin:0;font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(72px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+#app{max-width:960px;margin:0 auto;padding:12px 14px 24px}
+h1{font-size:24px;margin:6px 0 2px}
+h2{font-size:19px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:22px 0 8px}
+.sub{color:var(--mute);margin-bottom:12px}
+.bar{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.icon{background:var(--card);border:0;color:var(--text);font-size:22px;min-width:44px;height:44px;border-radius:12px;cursor:pointer}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px}
+.btn{background:var(--card2);color:var(--text);border:0;border-radius:12px;padding:13px 14px;font:inherit;font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--ice);color:#06202e}
+.btn.danger{background:#5b1f22;color:#ffd7d7}
+.btn.block{display:block;width:100%;margin-bottom:8px}
+.btn.big{padding:16px;font-size:18px}
+.row{display:flex;gap:8px;margin:10px 0}.row>.btn{flex:1}
+label{display:block;color:var(--mute);font-size:14px;margin:12px 0 6px}
+input[type=text],input[type=date],input:not([type]){width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin-bottom:10px}
+.chk{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:0;color:var(--text);font-size:16px}
+.chk input{width:20px;height:20px;accent-color:var(--ice)}
+.chk small{color:var(--mute)}
+.note{color:var(--mute);font-size:14px;margin:8px 0}
+.empty{color:var(--mute);text-align:center;padding:36px 10px}
+.game{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
+.opp{font-weight:800;font-size:17px}.meta{color:var(--mute);font-size:14px;margin-top:2px}
+.live{color:var(--onhi);font-weight:800;font-size:14px;white-space:nowrap}
+.chev{color:var(--mute);font-size:24px}
+.seg{display:flex;background:var(--card);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;background:none;border:0;color:var(--mute);font:inherit;font-weight:800;padding:10px 0;border-radius:9px;cursor:pointer}
+.seg button.sel{background:var(--ice);color:#06202e}
+.onice{text-align:center;color:var(--mute);margin:12px 0 10px;font-size:15px}
+.onice b{color:var(--text);font-size:20px}
+.onice.full b{color:var(--onhi)}
+.players{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.pl{background:var(--card);border:2px solid var(--line);border-radius:16px;color:var(--text);font:inherit;padding:14px 8px;cursor:pointer;min-height:138px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;touch-action:manipulation}
+.pl .nm{font-size:22px;font-weight:900;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .cur{font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}
+.pl .tot{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.pl .tot b{color:var(--text)}
+.pl.on{background:var(--on);border-color:var(--onhi)}
+.pl.on .cur{font-size:36px;font-weight:900;color:#fff;line-height:1.1}
+.pl.on .tot,.pl.on .tot b{color:#eafff0}
+.pl:active{transform:scale(.98)}
+.pl.on.held{background:#7a4a06;border-color:#f59e0b}
+.pl.on.held .tot,.pl.on.held .tot b{color:#fff3dc}
+.play{display:block;width:100%;border:0;border-radius:14px;padding:16px;margin-bottom:12px;font:inherit;font-size:19px;font-weight:900;cursor:pointer;touch-action:manipulation;font-variant-numeric:tabular-nums;background:#b91c1c;color:#fff}
+.play.stopped{background:#f59e0b;color:#241500}
+.held-tag{color:#f59e0b;font-weight:800;font-size:14px;white-space:nowrap}
+.tablewrap{overflow-x:auto;background:var(--card);border-radius:14px;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:10px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-size:13px;font-weight:700}
+th:first-child,td:first-child{text-align:left;font-weight:800}
+tr:last-child td{border-bottom:0}
+tr.fix{cursor:pointer}tr.fix:active{background:var(--card2)}
+.pen{color:var(--ice);font-weight:400;font-size:14px}
+.shrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.shift .len{font-size:28px;font-weight:900;font-variant-numeric:tabular-nums}
+.shift .row{margin:10px 0 0}.shift .row .btn{padding:9px;font-size:14px}
+.plist .pname{font-weight:900;font-size:18px}
+.plist .pstat{color:var(--mute);font-size:14px;margin-top:4px}
+.plist .row{margin:10px 0 0}
+.plist .row .btn{padding:9px;font-size:14px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0f1216;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav button{flex:1;background:none;border:0;color:var(--mute);font:inherit;font-size:13px;font-weight:700;padding:8px 0 10px;cursor:pointer}
+nav button span{display:block;font-size:22px}
+nav button.sel{color:var(--ice)}
+#envbar{position:sticky;top:0;z-index:15;background:#c2410c;color:#fff;font-weight:800;font-size:13px;letter-spacing:.05em;text-align:center;padding:6px 10px}
+#envbar[hidden]{display:none}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--bg);font-weight:700;padding:10px 16px;border-radius:999px;opacity:0;transition:.18s;pointer-events:none;z-index:30;max-width:92vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:40}
+.modal{background:var(--card);border-radius:16px;padding:18px;width:100%;max-width:420px}
+.modal h4{margin:0 0 8px;font-size:18px}
+.modal p{color:var(--mute);margin:0 0 12px}
+.modal input{margin-bottom:6px}
+@media (min-width:700px){
+  .players{grid-template-columns:repeat(3,1fr)}
+  .pl{min-height:170px}
+  .pl .nm{font-size:28px}
+  .pl.on .cur{font-size:46px}
+}
+@media (min-width:1000px){ .players{grid-template-columns:repeat(4,1fr)} }
+@media print{
+  html,body{background:#fff;color:#000}
+  nav,#toast,#envbar,.noprint{display:none!important}
+  .tablewrap,.card{background:#fff;border:1px solid #ccc}
+  th{color:#555} th,td{border-color:#ddd}
+}
+</style>
+</head>
+<body>
+<div id="envbar" hidden>TEST VERSION · separate data from the real app</div>
+<script>if (window.ST_ENV === 'test') document.getElementById('envbar').hidden = false;</script>
+<div id="app"></div>
+<nav>
+  <button data-tab="games" onclick="go('games')"><span>⏱</span>Games</button>
+  <button data-tab="players" onclick="go('players')"><span>👥</span>Players</button>
+  <button data-tab="data" onclick="go('data')"><span>💾</span>Data</button>
+</nav>
+<div id="toast"></div>
+<script>
+// ---------------------------------------------------------------- storage
+// The TEST copy saves under its own name, so it can never read or overwrite the real app's data.
+const IS_TEST = window.ST_ENV === 'test';
+const KEY = IS_TEST ? 'iceTime.test.v1' : 'iceTime.v1';
+const MAX_ON = 3;                       // most players that can be on the ice (timing) at once
+const PER = ['P1', 'P2', 'P3', 'OT'];
+
+// db = { team, players: [{id, name, gone?}], games: [{id, opponent, date, created, updated, p, roster: [pid], shifts: [{id, pid, p, start, end|null}], pauses: [{start, end|null}], undo: []}] }
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Array.isArray(d.players) && Array.isArray(d.games)) return d;
+  } catch (e) {}
+  return { team: '', players: [], games: [] };
+}
+let db = load();
+function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+
+// ---------------------------------------------------------------- helpers
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const touch = g => { g.updated = Date.now(); };
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+function fmt(ms) {
+  const s = Math.floor(Math.max(0, ms) / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return h ? `${h}:${pad(m)}:${pad(x)}` : `${m}:${pad(x)}`;
+}
+const clock = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+// "12" -> "#12", "12 Sam" -> "#12 Sam", "Sam" -> "Sam"
+const label = name => String(name).trim().replace(/^#?(\d+)\b/, '#$1');
+const P = id => db.players.find(p => p.id === id);
+const pname = id => P(id) ? label(P(id).name) : 'Removed player';
+const G = () => db.games.find(g => g.id === ui.id);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function dialog({ title, text, input, placeholder, ok = 'OK', cancel = 'Cancel', danger }) {
+  return new Promise(res => {
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal"><h4>${esc(title)}</h4>${text ? `<p>${esc(text)}</p>` : ''}
+      ${input !== undefined ? `<input id="dlg-in" value="${esc(input)}" placeholder="${esc(placeholder || '')}" autocomplete="off">` : ''}
+      <div class="row">${cancel ? `<button class="btn" data-r="0">${esc(cancel)}</button>` : ''}<button class="btn ${danger ? 'danger' : 'primary'}" data-r="1">${esc(ok)}</button></div></div>`;
+    const inp = bg.querySelector('#dlg-in');
+    const done = r => { bg.remove(); res(input !== undefined ? (r ? inp.value.trim() : null) : r); };
+    bg.addEventListener('click', e => { if (e.target.dataset.r) done(e.target.dataset.r === '1'); });
+    if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(true); });
+    document.body.appendChild(bg);
+    if (inp) inp.focus();
+  });
+}
+const askText = (title, text, input = '', placeholder = '') => dialog({ title, text, input, placeholder });
+const askOk = (title, text, ok = 'OK', danger = false) => dialog({ title, text, ok, danger });
+
+// ---------------------------------------------------------------- players
+// Adds "12, 7 Sam, 22" (commas or new lines). Reuses a player with the same name. Returns their ids.
+function addPlayers(text) {
+  const ids = [];
+  for (const raw of String(text).split(/[,\n]+/)) {
+    const name = raw.trim().replace(/^#/, '');
+    if (!name) continue;
+    let p = db.players.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (p) delete p.gone; else { p = { id: uid(), name }; db.players.push(p); }
+    if (!ids.includes(p.id)) ids.push(p.id);
+  }
+  save();
+  return ids;
+}
+// Play stoppages. A stoppage belongs to the game, not to a player: shifts carry on through it,
+// and the stopped time is simply not counted.
+const pausesOf = g => g.pauses || (g.pauses = []);
+const stoppage = g => pausesOf(g).find(p => p.end == null);
+// Playing time between two moments: real time minus any stoppages in between.
+function played(g, from, to, now = Date.now()) {
+  let ms = to - from;
+  for (const p of pausesOf(g)) ms -= Math.max(0, Math.min(to, p.end ?? now) - Math.max(from, p.start));
+  return Math.max(0, ms);
+}
+const shiftLen = (g, s, now = Date.now()) => played(g, s.start, s.end ?? now, now);
+// The moment a shift that began at "start" reaches "ms" of playing time.
+function endFor(g, start, ms) {
+  let t = start;
+  for (const p of [...pausesOf(g)].sort((a, b) => a.start - b.start)) {
+    if ((p.end ?? Infinity) <= t) continue;
+    const before = Math.max(0, p.start - t);
+    if (before >= ms) break;
+    ms -= before; t = p.end ?? Infinity;
+  }
+  return t + ms;
+}
+function pstats(g, pid, now = Date.now()) {
+  let total = 0, long = 0, lastEnd = 0, run = null, n = 0;
+  const byP = [0, 0, 0, 0];
+  for (const s of g.shifts) {
+    if (s.pid !== pid) continue;
+    const d = shiftLen(g, s, now);
+    n++; total += d; long = Math.max(long, d); byP[s.p - 1] += d;
+    if (s.end == null) run = s; else lastEnd = Math.max(lastEnd, s.end);
+  }
+  return { total, shifts: n, avg: n ? total / n : 0, long, byP, run, lastEnd };
+}
+function seasonStats(pid) {
+  let gp = 0, total = 0, shifts = 0;
+  for (const g of db.games) {
+    const s = pstats(g, pid);
+    if (s.shifts) { gp++; total += s.total; shifts += s.shifts; }
+  }
+  return { gp, total, shifts };
+}
+const restText = (st, now) => st.lastEnd ? `Off · rest ${fmt(now - st.lastEnd)}` : 'Off ice';
+
+// ---------------------------------------------------------------- navigation
+const ui = { view: 'games', id: null, draft: null };
+function go(view, id) {
+  ui.view = view;
+  if (id !== undefined) ui.id = id;
+  if (view === 'edit') {
+    const g = G();
+    ui.draft = g ? { opponent: g.opponent, date: g.date, sel: [...g.roster] }
+                 : { opponent: '', date: today(), sel: db.players.filter(p => !p.gone).map(p => p.id) };
+  }
+  render(); window.scrollTo(0, 0);
+}
+function render() {
+  const views = { games: viewGames, edit: viewEdit, live: viewLive, report: viewReport, shifts: viewShifts, players: viewPlayers, data: viewData };
+  if (['live', 'report', 'shifts'].includes(ui.view) && !G()) ui.view = 'games';
+  $('#app').innerHTML = views[ui.view]();
+  const tab = ['games', 'edit', 'live', 'report', 'shifts'].includes(ui.view) ? 'games' : ui.view;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('sel', b.dataset.tab === tab));
+  wake(ui.view === 'live');
+}
+
+// Keep the screen on while timing.
+let wl = null;
+async function wake(on) {
+  try {
+    if (on && !wl && 'wakeLock' in navigator) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); }
+    else if (!on && wl) { await wl.release(); wl = null; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { wl = null; wake(ui.view === 'live'); if (ui.view === 'live') render(); } });
+
+// ---------------------------------------------------------------- games list
+function viewGames() {
+  const gs = [...db.games].sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.created - a.created);
+  let h = `<h1>${IS_TEST ? 'Ice Time TEST' : 'Ice Time'}</h1><div class="sub">${esc(db.team || 'Time on ice, shift by shift')}</div>
+    <button class="btn primary block big" onclick="go('edit', null)">+ New game</button>`;
+  if (!gs.length) h += `<div class="empty">No games yet.<br>Tap <b>+ New game</b> and add the players you want to time.</div>`;
+  for (const g of gs) {
+    const live = g.shifts.some(s => s.end == null);
+    h += `<div class="card game" onclick="go('live','${g.id}')">
+      <div><div class="opp">vs ${esc(g.opponent || 'Opponent')}</div>
+      <div class="meta">${esc(g.date || 'No date')} · ${plural(g.roster.length, 'player')} · ${plural(g.shifts.length, 'shift')}</div></div>
+      ${live ? (stoppage(g) ? '<span class="held-tag">⏸ STOPPED</span>' : '<span class="live">● ON ICE</span>') : '<span class="chev">›</span>'}</div>`;
+  }
+  return h;
+}
+
+// ---------------------------------------------------------------- new / edit game
+function viewEdit() {
+  const g = G(), d = ui.draft;
+  const used = new Set(g ? g.shifts.map(s => s.pid) : []);
+  const list = db.players.filter(p => !p.gone || d.sel.includes(p.id));
+  return `<div class="bar"><button class="icon" onclick="${g ? `go('live','${g.id}')` : `go('games')`}" aria-label="Back">‹</button><h2>${g ? 'Edit game' : 'New game'}</h2></div>
+  <div class="card">
+    <label for="f-opp">Opponent</label><input id="f-opp" value="${esc(d.opponent)}" placeholder="e.g. Riverside" autocomplete="off">
+    <label for="f-date">Date</label><input id="f-date" type="date" value="${esc(d.date)}">
+    <label>Players to time in this game</label>
+    <div class="checks">${list.length ? list.map(p => `<label class="chk"><input type="checkbox" value="${p.id}" ${d.sel.includes(p.id) ? 'checked' : ''} ${used.has(p.id) ? 'disabled' : ''}>
+      <span>${esc(label(p.name))}${used.has(p.id) ? ' <small>has time</small>' : ''}</span></label>`).join('') : '<div class="note">No players yet. Add some below.</div>'}</div>
+    <button class="btn block" onclick="formAddPlayers()">+ Add players</button>
+  </div>
+  <button class="btn primary block big" onclick="saveGame()">${g ? 'Save' : 'Start timing'}</button>
+  ${g ? `<button class="btn danger block" onclick="delGame()">Delete game</button>` : ''}`;
+}
+function readDraft() {
+  ui.draft.opponent = $('#f-opp').value.trim();
+  ui.draft.date = $('#f-date').value;
+  ui.draft.sel = [...document.querySelectorAll('.checks input:checked')].map(i => i.value);
+}
+async function formAddPlayers() {
+  readDraft();
+  const txt = await askText('Add players', 'Numbers or names, separated by commas.', '', 'e.g. 12, 7 Sam, 22');
+  if (!txt) return;
+  for (const id of addPlayers(txt)) if (!ui.draft.sel.includes(id)) ui.draft.sel.push(id);
+  render();
+}
+function saveGame() {
+  readDraft();
+  const d = ui.draft;
+  if (!d.sel.length) { toast('Pick at least one player'); return; }
+  const order = id => db.players.findIndex(p => p.id === id);
+  const roster = [...d.sel].sort((a, b) => order(a) - order(b));
+  let g = G();
+  if (g) Object.assign(g, { opponent: d.opponent, date: d.date, roster });
+  else { g = { id: uid(), opponent: d.opponent, date: d.date, created: Date.now(), p: 1, roster, shifts: [], pauses: [], undo: [] }; db.games.push(g); }
+  touch(g); save(); go('live', g.id);
+}
+async function delGame() {
+  const g = G();
+  if (!await askOk('Delete this game?', `vs ${g.opponent || 'Opponent'}: ${plural(g.shifts.length, 'shift')} will be removed. This can't be undone.`, 'Delete', true)) return;
+  db.games = db.games.filter(x => x !== g); save(); go('games'); toast('Game deleted');
+}
+
+// ---------------------------------------------------------------- live timing
+function viewLive() {
+  const g = G(), now = Date.now();
+  const on = g.shifts.filter(s => s.end == null).length;
+  const last = g.undo[g.undo.length - 1], stop = stoppage(g);
+  let h = `<div class="bar"><button class="icon" onclick="go('games')" aria-label="Back">‹</button><h2>vs ${esc(g.opponent || 'Opponent')}</h2>
+    <button class="icon" onclick="go('edit','${g.id}')" aria-label="Edit game">✎</button><button class="icon" onclick="go('report','${g.id}')" aria-label="Game summary">📄</button></div>
+  <div class="seg">${PER.map((t, i) => `<button class="${g.p === i + 1 ? 'sel' : ''}" onclick="setP(${i + 1})">${t}</button>`).join('')}</div>
+  <div class="onice ${on >= MAX_ON ? 'full' : ''}">On ice <b>${on}</b> of ${MAX_ON}</div>
+  <button class="play ${stop ? 'stopped' : ''}" onclick="togglePlay()">${stop ? `▶ Resume play · stopped <span data-tick="stop:">${fmt(now - stop.start)}</span>` : '⏸ Play stoppage'}</button>
+  <div class="players">`;
+  for (const pid of g.roster) {
+    const st = pstats(g, pid, now), run = !!st.run;
+    h += `<button class="pl ${run ? 'on' : ''} ${run && stop ? 'held' : ''}" onclick="tap('${pid}')">
+      <div class="nm">${esc(pname(pid))}</div>
+      <div class="cur" data-tick="${run ? 'cur' : 'rest'}:${pid}">${run ? fmt(shiftLen(g, st.run, now)) : restText(st, now)}</div>
+      <div class="tot">TOI <b data-tick="tot:${pid}">${fmt(st.total)}</b> · ${plural(st.shifts, 'shift')}</div></button>`;
+  }
+  h += `</div>
+  <div class="row"><button class="btn" ${on ? '' : 'disabled'} onclick="stopAll()">■ Stop all</button>
+    <button class="btn" ${last ? '' : 'disabled'} onclick="undo()">↶ Undo${last ? ' ' + esc(undoLabel(last)) : ''}</button></div>
+  <div class="note">Tap a player when they go on the ice and again when they come off. Each shift starts from 0:00; TOI is their total for the game. At a whistle, tap <b>Play stoppage</b>: clocks pause and shifts carry on when you tap <b>Resume play</b>. You can still change players during a stoppage. Up to ${MAX_ON} players can be on at once. Changing the period takes everyone off. Timers keep running if the screen turns off or you leave the app.</div>
+  <button class="btn block" onclick="go('report','${g.id}')">📄 Game summary</button>`;
+  return h;
+}
+function undoLabel(u) {
+  if (u.k === 'stopall') return 'stop all';
+  if (u.k === 'pause') return 'stoppage';
+  if (u.k === 'resume') return 'resume';
+  return `${u.k} ${pname(u.pid)}`;
+}
+function pushUndo(g, u) { g.undo.push(u); if (g.undo.length > 100) g.undo.shift(); }
+function togglePlay() {
+  const g = G(), now = Date.now(), stop = stoppage(g);
+  if (stop) stop.end = now; else pausesOf(g).push({ start: now, end: null });
+  pushUndo(g, { k: stop ? 'resume' : 'pause' });
+  buzz(stop ? 30 : [30, 50, 30]); touch(g); save(); render();
+}
+// Someone put on and taken off within the same stoppage never played, so that isn't a shift.
+function dropUnplayed(g, shifts) {
+  const stop = stoppage(g);
+  const none = stop ? shifts.filter(s => s.start >= stop.start) : [];
+  none.forEach(s => { g.shifts = g.shifts.filter(x => x !== s); dropUndo(g, s.id); });
+  return shifts.filter(s => !none.includes(s));
+}
+function tap(pid) {
+  const g = G(), now = Date.now();
+  const run = g.shifts.find(s => s.pid === pid && s.end == null);
+  if (run) {
+    run.end = now; buzz(15);
+    if (dropUnplayed(g, [run]).length) pushUndo(g, { k: 'stop', pid, sid: run.id });
+    else toast(`${pname(pid)} is off. No play, so no shift counted.`);
+  } else {
+    if (g.shifts.filter(s => s.end == null).length >= MAX_ON) { toast(`${MAX_ON} players are already on. Tap one to take them off first.`); buzz([40, 60, 40]); return; }
+    const s = { id: uid(), pid, p: g.p, start: now, end: null };
+    g.shifts.push(s); pushUndo(g, { k: 'start', pid, sid: s.id }); buzz(30);
+  }
+  touch(g); save(); render();
+}
+function stopAll() {
+  const g = G(), now = Date.now();
+  const run = g.shifts.filter(s => s.end == null);
+  if (!run.length) return;
+  run.forEach(s => { s.end = now; });
+  const kept = dropUnplayed(g, run);
+  if (kept.length) pushUndo(g, { k: 'stopall', sids: kept.map(s => s.id) });
+  touch(g); save(); render(); toast(`Took ${plural(run.length, 'player')} off`);
+}
+function undo() {
+  const g = G(), u = g.undo.pop();
+  if (!u) return;
+  if (u.k === 'pause') pausesOf(g).pop();
+  else if (u.k === 'resume') { const p = pausesOf(g).at(-1); if (p) p.end = null; }
+  else if (u.k === 'start') g.shifts = g.shifts.filter(s => s.id !== u.sid);
+  else {
+    const ids = u.sids || [u.sid];
+    const on = g.shifts.filter(s => s.end == null).length;
+    if (on + ids.length > MAX_ON) { g.undo.push(u); toast(`Can't undo: that would put more than ${MAX_ON} on the ice`); return; }
+    g.shifts.forEach(s => { if (ids.includes(s.id)) s.end = null; });
+  }
+  touch(g); save(); render(); toast('Undone');
+}
+function setP(p) {
+  const g = G();
+  if (g.p === p) return;
+  const now = Date.now(), run = g.shifts.filter(s => s.end == null);
+  run.forEach(s => { s.end = now; });
+  dropUnplayed(g, run);
+  g.p = p; touch(g); save(); render();
+  toast(run.length ? `${PER[p - 1]}: took ${plural(run.length, 'player')} off` : PER[p - 1]);
+}
+// Update the running clocks without redrawing the page.
+setInterval(() => {
+  if (ui.view !== 'live') return;
+  const g = G(); if (!g) return;
+  const now = Date.now();
+  document.querySelectorAll('[data-tick]').forEach(el => {
+    const [k, pid] = el.dataset.tick.split(':');
+    if (k === 'stop') { const p = stoppage(g); if (p) el.textContent = fmt(now - p.start); return; }
+    const st = pstats(g, pid, now);
+    el.textContent = k === 'cur' ? (st.run ? fmt(shiftLen(g, st.run, now)) : '') : k === 'tot' ? fmt(st.total) : restText(st, now);
+  });
+}, 250);
+
+// ---------------------------------------------------------------- game summary
+function reportRows(g, now) {
+  const rows = g.roster.map(pid => ({ pid, name: pname(pid), ...pstats(g, pid, now) }));
+  const ot = rows.some(r => r.byP[3] > 0) || g.p === 4;
+  return { rows, per: ot ? PER : PER.slice(0, 3) };
+}
+function viewReport() {
+  const g = G(), now = Date.now(), { rows, per } = reportRows(g, now);
+  const live = g.shifts.some(s => s.end == null);
+  return `<div class="bar noprint"><button class="icon" onclick="go('live','${g.id}')" aria-label="Back">‹</button><h2>Game summary</h2></div>
+  <div class="card"><div class="opp">${esc(db.team ? db.team + ' ' : '')}vs ${esc(g.opponent || 'Opponent')}</div>
+    <div class="meta">${esc(g.date || 'No date')}${live ? ' · still timing: times as of now' : ''}</div></div>
+  <div class="tablewrap"><table>
+    <tr><th>Player</th><th>TOI</th><th>Shifts</th><th>Avg shift</th><th>Longest</th>${per.map(p => `<th>${p}</th>`).join('')}</tr>
+    ${rows.map(r => `<tr class="fix" onclick="openShifts('${r.pid}')"><td>${esc(r.name)} <span class="noprint pen">✎</span></td><td>${fmt(r.total)}</td><td>${r.shifts}</td><td>${fmt(r.avg)}</td><td>${fmt(r.long)}</td>${per.map((p, i) => `<td>${fmt(r.byP[i])}</td>`).join('')}</tr>`).join('')}
+  </table></div>
+  <div class="note noprint">Tap a player to see their shifts and fix one, for example a shift left running by mistake.</div>
+  <div class="note">TOI is time on ice while play was going. Time during a Play stoppage isn't counted.</div>
+  <div class="row noprint"><button class="btn primary" onclick="shareReport()">Share image</button><button class="btn" onclick="window.print()">Print / PDF</button></div>`;
+}
+// ---------------------------------------------------------------- fixing shifts
+function openShifts(pid) { ui.pid = pid; go('shifts'); }
+function viewShifts() {
+  const g = G(), pid = ui.pid, now = Date.now();
+  const sh = g.shifts.filter(s => s.pid === pid).sort((a, b) => a.start - b.start);
+  let h = `<div class="bar"><button class="icon" onclick="go('report')" aria-label="Back">‹</button><h2>${esc(pname(pid))} · shifts</h2></div>
+    <div class="sub">vs ${esc(g.opponent || 'Opponent')} · TOI ${fmt(pstats(g, pid, now).total)}</div>`;
+  if (!sh.length) h += `<div class="empty">No shifts for this player.</div>`;
+  sh.forEach((s, i) => {
+    const run = s.end == null, len = shiftLen(g, s, now);
+    h += `<div class="card shift"><div class="shrow"><div><b>Shift ${i + 1}</b> · ${PER[s.p - 1]}
+      <div class="meta">On ${clock(s.start)} · ${run ? '<span class="live">still on</span>' : 'off ' + clock(s.end)}</div></div>
+      <div class="len">${fmt(len)}</div></div>
+      <div class="row"><button class="btn" onclick="editShift('${s.id}')">Change length</button><button class="btn" onclick="deleteShift('${s.id}')">Delete</button></div></div>`;
+  });
+  return h + `<div class="note">Changing the length keeps the time they went on and moves the time they came off. Use it for a player who was left on by mistake.</div>`;
+}
+// "0:45", "1:30" or plain seconds "45" -> milliseconds
+function parseLen(v) {
+  const m = String(v).trim().match(/^(\d+)(?::(\d{1,2}))?$/);
+  if (!m) return null;
+  if (m[2] == null) return +m[1] * 1000;
+  return +m[2] > 59 ? null : (+m[1] * 60 + +m[2]) * 1000;
+}
+// Undo entries for a changed or deleted shift no longer make sense.
+const dropUndo = (g, sid) => { g.undo = g.undo.filter(u => u.sid !== sid && !(u.sids || []).includes(sid)); };
+async function editShift(sid) {
+  const g = G(), s = g.shifts.find(x => x.id === sid), now = Date.now();
+  const v = await askText('Change shift length', s.end == null ? 'This player is still on. Saving a length takes them off.' : 'Minutes:seconds, e.g. 0:45', fmt(shiftLen(g, s, now)), '0:45');
+  if (v == null) return;
+  const ms = parseLen(v);
+  if (!ms) { toast('Enter a length like 0:45'); return; }
+  const end = endFor(g, s.start, ms);
+  if (end > now) { toast(`Too long: only ${fmt(played(g, s.start, now, now))} of play since they went on`); return; }
+  const next = g.shifts.find(x => x.pid === s.pid && x.start > s.start && x.start < end);
+  if (next) { toast(`Too long: it would run into their next shift (on at ${clock(next.start)})`); return; }
+  s.end = end; dropUndo(g, sid); touch(g); save(); render(); toast('Shift updated');
+}
+async function deleteShift(sid) {
+  const g = G(), s = g.shifts.find(x => x.id === sid);
+  if (!await askOk('Delete this shift?', `${fmt(shiftLen(g, s))} will be taken off ${pname(s.pid)}'s TOI.`, 'Delete', true)) return;
+  g.shifts = g.shifts.filter(x => x !== s); dropUndo(g, sid); touch(g); save(); render(); toast('Shift deleted');
+}
+
+function reportSVG(g) {
+  const now = Date.now(), { rows, per } = reportRows(g, now);
+  const W = 1080, rowH = 62, top = 230, cols = ['TOI', 'Shifts', 'Avg', 'Longest', ...per];
+  const H = top + rowH * (rows.length + 1) + 110;
+  const x0 = 400, cw = (W - 40 - x0) / cols.length;
+  const t = (x, y, s, size, o = {}) => `<text x="${x}" y="${y}" font-family="system-ui,Segoe UI,Roboto,sans-serif" font-size="${size}" font-weight="${o.w || 400}" fill="${o.c || '#eef1f5'}" text-anchor="${o.a || 'start'}">${esc(s)}</text>`;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#14171c"/>`;
+  s += t(W / 2, 60, IS_TEST ? 'Ice Time · TEST VERSION' : 'Ice Time', 24, { a: 'middle', c: IS_TEST ? '#c2410c' : '#98a2b0', w: 700 });
+  s += t(W / 2, 120, `${db.team ? db.team + ' ' : ''}vs ${g.opponent || 'Opponent'}`, 44, { a: 'middle', w: 800 });
+  s += t(W / 2, 165, g.date || '', 26, { a: 'middle', c: '#98a2b0' });
+  s += `<rect x="20" y="${top - 20}" width="${W - 40}" height="${rowH * (rows.length + 1) + 10}" rx="18" fill="#1e232b"/>`;
+  let y = top + 26;
+  s += t(50, y, 'Player', 24, { c: '#98a2b0', w: 700 });
+  cols.forEach((c, i) => { s += t(x0 + cw * i + cw / 2, y, c, 24, { a: 'middle', c: '#98a2b0', w: 700 }); });
+  rows.forEach((r, k) => {
+    y += rowH;
+    s += `<line x1="40" x2="${W - 40}" y1="${y - 42}" y2="${y - 42}" stroke="#2f3743"/>`;
+    const name = r.name.length > 20 ? r.name.slice(0, 19) + '…' : r.name;
+    s += t(50, y, name, 30, { w: 800 });
+    const vals = [fmt(r.total), r.shifts, fmt(r.avg), fmt(r.long), ...per.map((p, i) => fmt(r.byP[i]))];
+    vals.forEach((v, i) => { s += t(x0 + cw * i + cw / 2, y, v, 28, { a: 'middle', w: i === 0 ? 800 : 400, c: i === 0 ? '#38bdf8' : '#eef1f5' }); });
+  });
+  s += t(W / 2, H - 40, 'TOI = time on ice · Avg = average shift length', 22, { a: 'middle', c: '#6b7480' });
+  return s + '</svg>';
+}
+function reportBlob(g) {
+  return new Promise((res, rej) => {
+    const svg = reportSVG(g), img = new Image();
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? res(b) : rej(new Error('image')), 'image/png');
+    };
+    img.onerror = rej; img.src = url;
+  });
+}
+function fileName(g, ext) {
+  const opp = (g.opponent || 'game').replace(/[^\w-]+/g, '-');
+  return `${IS_TEST ? 'TEST-' : ''}ice-time-${g.date || today()}-vs-${opp}.${ext}`;
+}
+async function shareReport() {
+  const g = G();
+  try {
+    const blob = await reportBlob(g), file = new File([blob], fileName(g, 'png'), { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'Ice time' });
+    else { download(file.name, blob); toast('Image saved'); }
+  } catch (e) { if (e && e.name !== 'AbortError') toast('Could not make the image'); }
+}
+
+// ---------------------------------------------------------------- players tab
+function viewPlayers() {
+  const list = db.players.filter(p => !p.gone);
+  let h = `<h1>Players</h1><div class="sub">Season totals from every game on this device.</div>
+    <button class="btn primary block" onclick="tabAddPlayers()">+ Add players</button>`;
+  if (!list.length) h += `<div class="empty">No players yet.<br>Add jersey numbers or first names, e.g. <b>12, 7 Sam, 22</b>.</div>`;
+  h += '<div class="plist">';
+  for (const p of list) {
+    const s = seasonStats(p.id);
+    h += `<div class="card"><div class="pname">${esc(label(p.name))}</div>
+      <div class="pstat">${s.gp ? `${plural(s.gp, 'game')} · TOI ${fmt(s.total)} · ${fmt(s.total / s.gp)} per game · avg shift ${fmt(s.total / s.shifts)} · ${(s.shifts / s.gp).toFixed(1)} shifts per game` : 'No ice time yet'}</div>
+      <div class="row"><button class="btn" onclick="renamePlayer('${p.id}')">Rename</button><button class="btn" onclick="removePlayer('${p.id}')">Remove</button></div></div>`;
+  }
+  return h + '</div><div class="note">A jersey number is enough. Names stay on this device and in files you choose to share.</div>';
+}
+async function tabAddPlayers() {
+  const txt = await askText('Add players', 'Numbers or names, separated by commas.', '', 'e.g. 12, 7 Sam, 22');
+  if (!txt) return;
+  const n = addPlayers(txt).length; render(); toast(`Added ${plural(n, 'player')}`);
+}
+async function renamePlayer(id) {
+  const p = P(id), name = await askText('Rename player', '', p.name);
+  if (!name) return;
+  p.name = name.replace(/^#/, ''); save(); render();
+}
+async function removePlayer(id) {
+  const p = P(id), used = db.games.some(g => g.shifts.some(s => s.pid === id));
+  if (!await askOk(`Remove ${label(p.name)}?`, used ? 'Their ice time stays in past game summaries.' : 'They have no ice time recorded.', 'Remove', true)) return;
+  if (used) p.gone = true;
+  else { db.players = db.players.filter(x => x !== p); db.games.forEach(g => { g.roster = g.roster.filter(x => x !== id); }); }
+  save(); render();
+}
+
+// ---------------------------------------------------------------- data tab
+function viewData() {
+  return `<h1>Data</h1>
+  <div class="card note" style="margin:0 0 10px">Everything is saved only on this device. Make a backup now and then, and before clearing Chrome's data or changing phones.</div>
+  <h3>Team</h3>
+  <div class="card"><label for="f-team" style="margin-top:0">Team name (shown on game summaries)</label>
+    <input id="f-team" value="${esc(db.team)}" placeholder="e.g. U13 Yellow" autocomplete="off" onchange="db.team=this.value.trim();save();toast('Saved')"></div>
+  <h3>Export</h3>
+  <button class="btn block" onclick="exportSummary()">Ice time by game (CSV, opens in Excel)</button>
+  <button class="btn block" onclick="exportShifts()">Shift-by-shift log (CSV)</button>
+  <button class="btn block" onclick="exportBackup()">Full backup (.json)</button>
+  <h3>Import</h3>
+  <button class="btn block" onclick="$('#restore').click()">Restore from backup (replaces everything)…</button>
+  <input type="file" id="restore" accept=".json,.txt,application/json,text/plain" style="display:none" onchange="restore(this)">
+  <h3>Delete</h3>
+  <button class="btn danger block" ${db.games.length ? '' : 'disabled'} onclick="wipe()">Delete all games</button>`;
+}
+function download(name, data, type = 'text/plain') {
+  const blob = data instanceof Blob ? data : new Blob([data], { type });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const csv = rows => '﻿' + rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\r\n');
+const sortedGames = () => [...db.games].sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.created - b.created);
+const pre = IS_TEST ? 'TEST-' : '';
+function exportSummary() {
+  const rows = [['Date', 'Opponent', 'Player', 'TOI', 'TOI (seconds)', 'Shifts', 'Avg shift', 'Longest shift', 'P1', 'P2', 'P3', 'OT']];
+  for (const g of sortedGames()) for (const pid of g.roster) {
+    const s = pstats(g, pid);
+    rows.push([g.date, g.opponent, pname(pid), fmt(s.total), Math.round(s.total / 1000), s.shifts, fmt(s.avg), fmt(s.long), ...s.byP.map(fmt)]);
+  }
+  download(`${pre}ice-time-by-game-${today()}.csv`, csv(rows), 'text/csv');
+}
+function exportShifts() {
+  const rows = [['Date', 'Opponent', 'Player', 'Period', 'Shift #', 'On', 'Off', 'Length', 'Seconds']];
+  for (const g of sortedGames()) {
+    const n = {};
+    for (const s of [...g.shifts].sort((a, b) => a.start - b.start)) {
+      n[s.pid] = (n[s.pid] || 0) + 1;
+      const len = shiftLen(g, s);
+      rows.push([g.date, g.opponent, pname(s.pid), PER[s.p - 1], n[s.pid], clock(s.start), s.end ? clock(s.end) : 'still on', fmt(len), Math.round(len / 1000)]);
+    }
+  }
+  download(`${pre}ice-time-shifts-${today()}.csv`, csv(rows), 'text/csv');
+}
+function exportBackup() {
+  download(`${pre}ice-time-backup-${today()}.json`, JSON.stringify({ app: 'ice-time-tracker', env: window.ST_ENV, ...db }, null, 1), 'application/json');
+}
+async function restore(input) {
+  const f = input.files[0]; input.value = '';
+  if (!f) return;
+  try {
+    const raw = JSON.parse(await f.text());
+    if (!raw || !Array.isArray(raw.players) || !Array.isArray(raw.games)) throw new Error('bad');
+    if (raw.env && raw.env !== window.ST_ENV) {
+      const from = raw.env === 'test' ? 'the TEST version' : 'the real app', into = IS_TEST ? 'the TEST version' : 'the real app';
+      if (!await dialog({ title: `This file came from ${from}`, text: `You're about to bring it into ${into}. Continue only if that's what you meant.`, ok: 'Continue', danger: true })) return;
+    }
+    if (!await askOk('Replace everything?', `This device's ${plural(db.games.length, 'game')} and ${plural(db.players.length, 'player')} will be replaced by the backup's ${plural(raw.games.length, 'game')}.`, 'Replace', true)) return;
+    db = { team: raw.team || '', players: raw.players, games: raw.games.map(g => ({ undo: [], p: 1, roster: [], shifts: [], pauses: [], ...g })) };
+    save(); go('games'); toast('Backup restored');
+  } catch (e) { toast("That file isn't an Ice Time backup"); }
+}
+async function wipe() {
+  if (!await askOk('Delete all games?', `${plural(db.games.length, 'game')} will be removed. Players are kept. This can't be undone.`, 'Delete all', true)) return;
+  db.games = []; save(); render(); toast('All games deleted');
+}
+
+render();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
