@@ -71,7 +71,7 @@ input[type=text],input[type=date],input:not([type]){width:100%;background:var(--
 .pl:active{transform:scale(.98)}
 .pl.on.held{background:#7a4a06;border-color:#f59e0b}
 .pl.on.held .tot,.pl.on.held .tot b{color:#fff3dc}
-.play{display:block;width:100%;border:0;border-radius:14px;padding:16px;margin-bottom:12px;font:inherit;font-size:19px;font-weight:900;cursor:pointer;touch-action:manipulation;font-variant-numeric:tabular-nums;background:#b91c1c;color:#fff}
+.play{display:block;width:100%;border:0;border-radius:14px;padding:18px 16px;margin:12px 0;position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.45);font:inherit;font-size:19px;font-weight:900;cursor:pointer;touch-action:manipulation;font-variant-numeric:tabular-nums;background:#b91c1c;color:#fff}
 .play.stopped{background:#f59e0b;color:#241500}
 .held-tag{color:#f59e0b;font-weight:800;font-size:14px;white-space:nowrap}
 .tablewrap{overflow-x:auto;background:var(--card);border-radius:14px;margin-bottom:10px}
@@ -346,7 +346,6 @@ function viewLive() {
     <button class="icon" onclick="go('edit','${g.id}')" aria-label="Edit game">✎</button><button class="icon" onclick="go('report','${g.id}')" aria-label="Game summary">📄</button></div>
   <div class="seg">${PER.map((t, i) => `<button class="${g.p === i + 1 ? 'sel' : ''}" onclick="setP(${i + 1})">${t}</button>`).join('')}</div>
   <div class="onice ${on >= MAX_ON ? 'full' : ''}">On ice <b>${on}</b> of ${MAX_ON}</div>
-  <button class="play ${stop ? 'stopped' : ''}" onclick="togglePlay()">${stop ? `▶ Resume play · stopped <span data-tick="stop:">${fmt(now - stop.start)}</span>` : '⏸ Play stoppage'}</button>
   <div class="players">`;
   for (const pid of g.roster) {
     const st = pstats(g, pid, now), run = !!st.run;
@@ -356,6 +355,7 @@ function viewLive() {
       <div class="tot">TOI <b data-tick="tot:${pid}">${fmt(st.total)}</b> · ${plural(st.shifts, 'shift')}</div></button>`;
   }
   h += `</div>
+  <button class="play ${stop ? 'stopped' : ''}" onclick="togglePlay()">${stop ? `▶ Resume play · stopped <span data-tick="stop:">${fmt(now - stop.start)}</span>` : '⏸ Play stoppage'}</button>
   <div class="row"><button class="btn" ${on ? '' : 'disabled'} onclick="stopAll()">■ Stop all</button>
     <button class="btn" ${last ? '' : 'disabled'} onclick="undo()">↶ Undo${last ? ' ' + esc(undoLabel(last)) : ''}</button></div>
   <div class="note">Tap a player when they go on the ice and again when they come off. Each shift starts from 0:00; TOI is their total for the game. At a whistle, tap <b>Play stoppage</b>: clocks pause and shifts carry on when you tap <b>Resume play</b>. You can still change players during a stoppage. Up to ${MAX_ON} players can be on at once. Changing the period takes everyone off. Timers keep running if the screen turns off or you leave the app.</div>
